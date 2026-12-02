@@ -1,0 +1,73 @@
+# 使用指南
+
+## 安装应用
+
+构建出的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
+
+使用 ADB 安装：
+
+```bash
+adb install -r build/desk-buddies-debug.apk
+adb shell am start -n local.deskbuddies/.MainActivity
+```
+
+部分厂商会拦截 ADB 安装。可以把 APK 复制到手机后，用系统安装器完成安装，并在设备提示时允许本次安装。覆盖安装需使用原来的签名；调试包不能直接覆盖由其他密钥签名的版本。
+
+## 首次连接
+
+1. 将手机和 AI 所在的电脑或服务器接入同一可信局域网。不要使用访客网络或公共 Wi-Fi。
+2. 打开「桌面伙伴」，点「连接与管理」→「接入 AI」。手机会显示当前局域网 IP、MCP 地址和配对密钥。
+3. 在 AI 客户端添加 Streamable HTTP MCP 服务，地址为 `http://手机IP:8765/mcp`，认证方式为 `Authorization: Bearer <配对密钥>`。Codex 配置示例见[Codex 接入指南](CODEX.md)。
+4. 重新打开或刷新 AI 客户端的 MCP 工具列表，确认出现 `publish_state`、`list_companions` 和 `remove_companion`。
+5. 让 AI 调用 `publish_state` 上报状态。每个聊天使用独立的 `agent_id`；同一电脑/运行环境的聊天共用 `environment_id`。环境名称可以在手机「连接与管理」→「管理伙伴与环境名称」中重命名。
+
+应用首次打开时会启动手机上的接收服务。关闭应用进程或厂商系统限制后台运行时，消息可能暂时无法送达；回到应用前台可重新启动服务。无需在电脑上运行本仓库的常驻程序。
+
+### MCP 客户端通用配置
+
+各客户端字段名称可能不同，客户端需支持 MCP Streamable HTTP 和自定义 Authorization 请求头：
+
+```json
+{
+  "url": "http://手机IP:8765/mcp",
+  "headers": {
+    "Authorization": "Bearer 手机配对密钥"
+  }
+}
+```
+
+## 发送状态
+
+状态包括 `idle`（待机）、`working`（工作中）、`waiting`（等你回应）、`done`（已完成）、`error`（遇到问题）和 `offline`（离线）。可以选择 `neutral`、`focused`、`curious`、`happy`、`confused` 或 `sleepy` 表情。
+
+也可通过附带脚本发送单个 HTTP 事件：
+
+```bash
+export DESK_BUDDIES_TOKEN='从手机连接页面复制的配对密钥'
+python3 scripts/send.py \
+  --url http://手机IP:8765 \
+  --agent hermes.home.session-1 \
+  --environment-id home-hermes --environment-name '家里电脑 · Hermes' \
+  --name '整理日程' \
+  --state working --emotion curious \
+  --task '整理明天的安排' --message '正在核对会议时间。'
+```
+
+这个脚本只发送一次请求并退出。要获得任务开始、结束等自动更新，需要 AI 客户端主动调用 MCP，或配置它支持的生命周期事件钩子。
+
+## 界面与管理
+
+- 应用处于前台可见时保持屏幕常亮；电源键仍可手动关闭屏幕。
+- 点「调暗」降低应用窗口亮度，再点一次恢复系统亮度。
+- 底部横条按运行环境分组，点击可查看该环境的主要聊天；长按可修改环境名。「活跃」按钮会列出工作中、等你回应或遇到问题的聊天，点选后固定查看。
+- 打开「连接与管理」→「管理伙伴与环境名称」查看会话身份与任务、重命名环境、固定查看或移除本地聊天记录。移除记录不会禁止该 AI 再次上报。
+- 如需撤销所有已配置客户端的访问，在「接入 AI」中更换配对密钥，并更新每个客户端的凭据。
+- 通知可设置为静音、声音、震动或声音加震动。Android 13 及以上需要授权通知；Android 8 及以上也可在系统通知渠道中单独修改声音和震动。
+
+状态在租约期内没有新上报时显示离线。通用 HTTP/MCP 上报默认租约为 300 秒（5 分钟）；本仓库的 Codex 生命周期钩子设置为 3600 秒（1 小时）。支持自定义租约的客户端可设为 30–3600 秒。租约超时表示手机没有收到更新，不一定代表运行设备已经关机。
+
+## 网络安全
+
+服务监听手机所有网络接口的 8765 端口，使用明文 HTTP；同一网络中的监听者可能读取请求和配对密钥。只在可信、受控的局域网使用，不要做公网端口映射。配对密钥有权读取、更新和删除所有 AI 身份，目前不支持为每个 AI 分别授权。
+
+更换密钥后旧密钥立即失效。卸载应用会清除配对密钥及伙伴记录。不要把密钥复制到公开聊天、日志、截图或版本库。
