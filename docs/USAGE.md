@@ -2,7 +2,7 @@
 
 ## 安装应用
 
-构建出的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
+从 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载正式签名 APK。自行构建的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
 
 使用 ADB 安装：
 
@@ -13,13 +13,15 @@ adb shell am start -n local.deskbuddies/.MainActivity
 
 部分厂商会拦截 ADB 安装。可以把 APK 复制到手机后，用系统安装器完成安装，并在设备提示时允许本次安装。覆盖安装需使用原来的签名；调试包不能直接覆盖由其他密钥签名的版本。
 
+正式包与调试包签名不同，不能直接覆盖；切换前卸载旧版会清除手机中的伙伴记录及配对密钥。正式版后续更新应使用同一签名。
+
 ## 首次连接
 
 1. 将手机和 AI 所在的电脑或服务器接入同一可信局域网。不要使用访客网络或公共 Wi-Fi。
 2. 打开「桌面伙伴」，点「连接与管理」→「接入 AI」。手机会显示当前局域网 IP、MCP 地址和配对密钥。
-3. 在 AI 客户端添加 Streamable HTTP MCP 服务，地址为 `http://手机IP:8765/mcp`，认证方式为 `Authorization: Bearer <配对密钥>`。Codex 配置示例见[Codex 接入指南](CODEX.md)。
-4. 重新打开或刷新 AI 客户端的 MCP 工具列表，确认出现 `publish_state`、`list_companions` 和 `remove_companion`。
-5. 让 AI 调用 `publish_state` 上报状态。每个聊天使用独立的 `agent_id`；同一电脑/运行环境的聊天共用 `environment_id`。环境名称可以在手机「连接与管理」→「管理伙伴与环境名称」中重命名。
+3. 下载 Release 中的 AI 接入包并交给目标电脑的 AI，按[配置指令](AI-SETUP-PROMPT.md)安装 hooks。也可在 AI 客户端添加 Streamable HTTP MCP 服务，地址为 `http://手机IP:8765/mcp`，认证方式为 `Authorization: Bearer <配对密钥>`。Codex 配置示例见[Codex 接入指南](CODEX.md)。
+4. 若使用 MCP，重新打开或刷新 AI 客户端的工具列表，确认出现 `publish_state`、`list_companions` 和 `remove_companion`。
+5. 通过 hooks 或让 AI 调用 `publish_state` 上报状态。每个聊天使用独立的 `agent_id`；同一电脑/运行环境的聊天共用 `environment_id`。环境名称可以在手机「连接与管理」→「管理伙伴与环境名称」中重命名。
 
 应用首次打开时会启动手机上的接收服务。关闭应用进程或厂商系统限制后台运行时，消息可能暂时无法送达；回到应用前台可重新启动服务。无需在电脑上运行本仓库的常驻程序。
 

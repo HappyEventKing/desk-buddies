@@ -38,7 +38,7 @@ unset DESK_RELEASE_STORE_PASSWORD DESK_RELEASE_KEY_PASSWORD
 
 ## 版本号
 
-更新 `app/build.gradle` 中的 `versionCode` 与 `versionName`，同时更新 `scripts/build.sh` 中 aapt2 链接步骤使用的版本号，确保 Gradle 与轻量脚本产物一致。当前版本为 `0.1.0` / version code `1`。
+更新 `app/build.gradle` 中的 `versionCode` 与 `versionName`；轻量构建脚本会从该文件读取这两个值。当前版本为 `0.1.0` / version code `1`。
 
 ## 安装和更新
 

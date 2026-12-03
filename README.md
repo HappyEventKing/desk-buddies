@@ -2,13 +2,13 @@
 
 把 Android 手机变成多个 AI 共用的桌面状态屏。应用在手机上运行 HTTP 和 MCP 接收端；AI 所在的电脑或服务器只需能访问手机的局域网地址，不需要运行常驻中转程序。
 
-> 当前版本：0.1.0。仓库提供可安装的调试 APK；正式签名发布流程已预留，尚未发布正式签名 APK。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
+> 当前版本：0.1.0。可从 GitHub Release 下载正式签名 APK 和独立 AI 接入包。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
 
 ## 功能
 
 - 横屏桌面界面、时钟、表情、工作状态和任务消息。
 - 支持多个电脑/运行环境及其并行聊天；底部按环境分组，可查看活跃聊天并修改环境显示名。
-- 可自动聚焦等待回应的聊天，也可手动固定查看。
+- 可自动聚焦等待回应的聊天，也可手动固定查看；只有一个环境时隐藏环境切换条。
 - 应用显示在前台时保持屏幕常亮，可调暗屏幕。
 - 任务完成、等待回应或出错时发送通知，支持静音、声音、震动、声音加震动。
 - 手机直接接收带配对密钥的 HTTP 或 MCP 请求，无云端服务。
@@ -17,10 +17,10 @@
 
 ## 快速开始
 
-1. 安装并打开 APK。已有调试版本时使用相同调试签名覆盖安装，可以保留伙伴记录与配对密钥。
+1. 安装并打开 APK。同签名版本可覆盖安装并保留伙伴记录与配对密钥。
 2. 让手机和 AI 运行设备连接到同一个可信局域网。
 3. 在应用中打开「连接与管理」，查看 MCP 地址和配对密钥；把配对密钥作为秘密保存。
-4. 在 AI 客户端配置手机的 MCP 服务，或使用 HTTP 接口发送状态。
+4. 将 [AI 配置指令](docs/AI-SETUP-PROMPT.md)或 Release 中的 AI 接入包交给目标电脑上的 AI；事件钩子直接通过 HTTP 上报，MCP 可供 AI 主动调用。
 5. 在「伙伴与环境管理」查看聊天、修改环境显示名或移除记录；在通知设置中选择提醒方式。
 
 详细安装、接入和使用说明：
@@ -41,6 +41,7 @@ scripts/build.sh      APK 构建和签名
 scripts/send.py       单次 HTTP 状态上报，不驻留运行
 scripts/codex-hook.py Codex 生命周期事件适配器
 scripts/test-core.sh  核心状态逻辑测试
+scripts/package-setup.py 生成独立 AI 接入包
 tests/test_device.py  已安装应用的 HTTP/MCP 集成测试
 ```
 
@@ -63,7 +64,7 @@ ANDROID_SERIAL=<adb-device-id> python3 tests/test_device.py
 
 ### 获取可安装 APK
 
-当前提供的是调试签名 APK，用于个人安装试用：[`dist/desk-buddies-0.1.0-debug.apk`](dist/desk-buddies-0.1.0-debug.apk)。手机安装时允许系统安装器安装 APK；后续更新需继续使用同一调试签名。正式签名 APK 需要使用发布者自己的密钥构建，当前没有随仓库提供的正式签名包。
+在 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载正式签名 APK 和 AI 接入包。首次安装时按系统提示允许安装。正式签名包不能覆盖旧调试签名包；切换前需卸载旧包，卸载会清除手机上的伙伴记录和配对密钥。后续使用同一正式签名的版本可覆盖安装。
 
 ## 网络与安全
 

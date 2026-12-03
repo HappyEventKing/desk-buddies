@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private AppState app;
     private TextView clock, summary, name, status, task, message, emotion, connection, focusLabel;
     private LinearLayout roster;
+    private HorizontalScrollView strip;
     private FaceView face;
     private Button auto, nightButton, sessionButton;
     private String pinned, rosterSignature = "";
@@ -119,7 +120,7 @@ public final class MainActivity extends Activity {
         scroll.addView(detail); center.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         root.addView(center, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        HorizontalScrollView strip = new HorizontalScrollView(this); strip.setHorizontalScrollBarEnabled(false);
+        strip = new HorizontalScrollView(this); strip.setHorizontalScrollBarEnabled(false);
         roster = new LinearLayout(this); strip.addView(roster); root.addView(strip, new LinearLayout.LayoutParams(-1, dp(64)));
         LinearLayout footer = new LinearLayout(this); footer.setGravity(Gravity.CENTER_VERTICAL);
         connection = text("", 11, MUTED); footer.addView(connection, new LinearLayout.LayoutParams(0, -2, 1));
@@ -173,16 +174,17 @@ public final class MainActivity extends Activity {
         clock.setText(new SimpleDateFormat("HH:mm  E", Locale.SIMPLIFIED_CHINESE).format(new Date(now)));
         AgentStore.Agent selected = pinned == null ? app.store.focus(now) : app.store.get(pinned);
         if (selected == null && pinned != null) { pinned = null; selected = app.store.focus(now); }
-        int waiting = 0, working = 0, online = 0;
+        int waiting = 0, working = 0, errors = 0, online = 0;
         StringBuilder signature = new StringBuilder(String.valueOf(app.revision));
         for (AgentStore.Agent a : all) {
             String s = a.effectiveState(now);
-            if (s.equals("waiting")) waiting++; if (s.equals("working")) working++; if (!s.equals("offline")) online++;
+            if (s.equals("waiting")) waiting++; if (s.equals("working")) working++; if (s.equals("error")) errors++; if (!s.equals("offline")) online++;
             signature.append(a.id).append(s).append(a.environmentId).append(app.environmentName(a));
         }
         summary.setText(all.isEmpty() ? "等待 AI 伙伴连接" : online + " / " + all.size() + " 位在线  ·  " + working + " 位工作中" + (waiting > 0 ? "  ·  " + waiting + " 位等你" : ""));
-        sessionButton.setText("活跃 " + (working + waiting));
-        sessionButton.setEnabled(working + waiting > 0);
+        sessionButton.setText("活跃 " + (working + waiting + errors));
+        sessionButton.setEnabled(working + waiting + errors > 0);
+        strip.setVisibility(groups.size() > 1 ? View.VISIBLE : View.GONE);
         if (selected == null) {
             name.setText("伙伴已就位"); status.setText("待机"); task.setText("让 AI 在桌面上陪你工作");
             message.setText("点击「连接与管理」接入你的第一个 AI 伙伴。 ");
