@@ -20,7 +20,7 @@
 3. 检查 Python 3：Windows 可以使用 py -3、python，Linux/macOS 可以使用 python3；先确认命令确实可用。脚本只用 Python 标准库，无需 pip 依赖。若没有 Python，请说明该依赖，并按系统允许的方式安装或完成不依赖此脚本的 MCP 接入。
 4. 从附件或本文件末尾提取完整 codex-hook.py，保存到用户级持久目录，如 Windows 的 %USERPROFILE%\.desk-buddies\codex-hook.py 或 Linux/macOS 的 ~/.local/share/desk-buddies/codex-hook.py。路径含空格时正确引用。不要写到临时目录、项目仓库或沙箱里稍后无法访问的位置。
 5. 为 Codex 和 hooks 配置 DESK_BUDDIES_URL（上述根地址，不带 /mcp）、DESK_BUDDIES_TOKEN，以及可选的 DESK_BUDDIES_ENVIRONMENT_ID 和 DESK_BUDDIES_ENVIRONMENT_NAME。环境 ID 应稳定、同一运行环境内共用，不同电脑/Windows/WSL 分别设置；每条聊天的 agent_id 由脚本根据 session_id 生成，不要让所有聊天共用一个 ID。确保启动方式实际继承这些变量，不能把当前终端 export 当成桌面程序已生效。凭据文件只能由当前用户读取，不记录到日志。
-6. 按当前 Codex 版本支持的语法合并 UserPromptSubmit 和 Stop 命令钩子，使用已确认可用的 Python 和脚本绝对路径，命令超时建议 3 秒。正常审阅和信任该脚本，不跳过全部信任检查。当前脚本也能处理 PermissionRequest / Interrupt，但只有确认客户端支持并会发送这些事件时才配置；没有可用等待事件，就明确说明基础 hooks 不能覆盖所有决策提醒。可通过 MCP 或客户端自己的事件补充 waiting 状态。
+6. 按当前 Codex 版本支持的语法合并 UserPromptSubmit 和 Stop 命令钩子，使用已确认可用的 Python 和脚本绝对路径，命令超时建议 3 秒。Windows 若由 PowerShell 执行带引号的 Python 路径，需要在命令前加 &；按实际 shell 选择语法并通过真实聊天验证。正常审阅和信任该脚本，不跳过全部信任检查。当前脚本也能处理 PermissionRequest / Interrupt，但只有确认客户端支持并会发送这些事件时才配置；没有可用等待事件，就明确说明基础 hooks 不能覆盖所有决策提醒。可通过 MCP 或客户端自己的事件补充 waiting 状态。
 7. 若需要 MCP 且客户端支持 Streamable HTTP，注册 desk_buddies，地址为 <手机根地址>/mcp，Authorization: Bearer <配对密钥>，优先采用 bearer-token 环境变量。保留其他 MCP 服务。若客户端不支持 HTTP MCP，可继续使用 hooks 直接 HTTP 上报。
 8. 先用唯一的测试 session_id 模拟 working 和 done，验证手机 /v1/agents 中对应记录与状态；通过 /v1/remove 只删除自己创建的测试 ID。随后在真实聊天中触发新一轮输入并完成一轮，检查真实 hooks 是否上报。MCP 配置后需重新加载或重启客户端，再确认实际发现并调用 list_companions；仅看到配置文件不代表接入已成功。如需用户重启，请说明重启后的验证步骤，不要假称已完成。
 9. 最后报告配置位置、脚本位置、环境名、验证结果、尚未支持的提醒事件、如何卸载接入。手机上删除聊天不会阻止再次上报；彻底停用该环境应先删除对应 hooks / MCP 配置。
@@ -28,17 +28,20 @@
 
 ## 钩子完整脚本
 
-只复制上一段任务而不提供本节或 ZIP，会缺少脚本。脚本不读取提示词或回答内容，发送固定状态文字、项目目录名、会话哈希和 turn ID。Python 进程每次上报后退出；网络失败静默退出，但安装时必须按任务步骤验证。
+只复制上一段任务而不提供本节或 ZIP，会缺少脚本。脚本不发送提示词或回答内容；会将已保存的 Codex 聊天标题、固定状态文字、会话哈希和 turn ID 发送到手机。标题不可用时显示「Codex 聊天」。Python 进程每次上报后退出；网络失败静默退出，但安装时必须按任务步骤验证。
 
 ```python
 #!/usr/bin/env python3
 """Best-effort Codex lifecycle reporter; never sends prompt or answer text."""
 import hashlib
+from contextlib import closing
 import json
 import os
 import platform
 import re
 import socket
+import sqlite3
+from pathlib import Path
 import sys
 import urllib.request
 
@@ -62,8 +65,17 @@ def main():
         if not environment_id:
             environment_id = "codex." + hashlib.sha256((runtime + ":" + host).encode()).hexdigest()[:20]
         environment_name = (os.environ.get("DESK_BUDDIES_ENVIRONMENT_NAME") or (host + " · Codex"))[:48]
-        project = os.path.basename(str(event.get("cwd", "")).rstrip("/\\"))
-        session_name = ((project + " · " if project else "Codex · ") + identity[-4:])[:48]
+        # Read only the saved chat name, never the prompt or conversation history.
+        chat_title = ""
+        try:
+            db_path = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex")) / "state_5.sqlite"
+            with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
+                row = db.execute("SELECT name FROM threads WHERE id = ?", (session,)).fetchone()
+                if row and row[0]:
+                    chat_title = " ".join(str(row[0]).split())
+        except (OSError, sqlite3.Error, ValueError):
+            pass
+        session_name = (chat_title or "Codex 聊天")[:48]
         body = json.dumps({"agent_id": "codex." + identity, "environment_id": environment_id,
                            "environment_name": environment_name, "name": session_name, "state": state,
                            "message": message, "task_id": str(event.get("turn_id", ""))[:100],

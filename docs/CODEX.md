@@ -39,7 +39,7 @@ codex mcp list
 
 ## 生命周期钩子
 
-`scripts/codex-hook.py` 是短时命令行适配器。它从 stdin 读取 Codex 提供的 JSON，只发固定状态文字、会话哈希与 turn ID，不发送提示词、助手回答或任务内容。手机不可访问时会静默失败，不阻塞 Codex。
+`scripts/codex-hook.py` 是短时命令行适配器。它从 stdin 读取 Codex 提供的 JSON，并发送固定状态文字、会话哈希、turn ID 和聊天标题；不发送提示词、助手回答或聊天正文。手机不可访问时会静默失败，不阻塞 Codex。
 
 钩子进程也需要继承 `DESK_BUDDIES_URL` 和 `DESK_BUDDIES_TOKEN`。把下面 TOML 添加到 Codex `config.toml` 中现有的 `[hooks]` 配置；若已存在同名表，请合并条目，避免覆盖其他 hooks：
 
@@ -61,11 +61,19 @@ timeout = 3
 
 将示例路径替换成仓库中 `scripts/codex-hook.py` 的绝对路径。`Stop` 表示本轮生成结束，不代表任务一定成功；若输出 `done` 不适合工作流，可以修改脚本对应状态。
 
+Windows 上请先确认 Codex 实际使用的命令解释器。若使用 PowerShell，带引号的 Python 可执行文件路径前需要调用运算符 `&`。例如下面的 TOML 单引号字符串保留了命令内部的双引号；将两处路径替换为本机绝对路径，并分别用于两个事件：
+
+```toml
+command = '& "C:/Python/python.exe" "C:/Users/yourname/.desk-buddies/codex-hook.py"'
+```
+
+如果使用 `cmd.exe` 或其他 shell，调用语法可能不同。配置后通过真实聊天验证，并按客户端提示信任修改后的钩子。
+
 Codex 会对 hook 脚本执行信任检查。阅读并信任该脚本后，按当前 Codex 版本在客户端界面批准 hooks；不要在日常运行中使用跳过全部 hook 信任的选项。当前仓库没有自动修改 Codex 配置或安装钩子的脚本。
 
 ## 会话与上报行为
 
-每个 Codex session 会映射为一个稳定身份，聊天名由项目目录名和短 ID 组成。运行环境 ID 默认由操作系统和主机名生成，显示名默认使用主机名加 Codex；手机端可在「连接与管理」→「管理伙伴与环境名称」中修改。也可在 Codex 进程环境中设置 `DESK_BUDDIES_ENVIRONMENT_ID` 和 `DESK_BUDDIES_ENVIRONMENT_NAME`，让多台电脑或 WSL 使用明确的环境身份和建议名称。
+每个 Codex session 会映射为一个稳定身份。钩子尝试从当前 `CODEX_HOME` 的 `state_5.sqlite` 只读查询已保存的聊天名称；没有名称或数据库不可用时使用「Codex 聊天」。名称最长 48 个字符，不包含短 ID；同名聊天仍使用不同的后台身份。聊天标题会发送到手机，请仅在可信局域网使用。如果 Codex 后续更改数据库格式，钩子会回退到默认名称。运行环境 ID 默认由操作系统和主机名生成，显示名默认使用主机名加 Codex；手机端可在「连接与管理」→「管理伙伴与环境名称」中修改。也可在 Codex 进程环境中设置 `DESK_BUDDIES_ENVIRONMENT_ID` 和 `DESK_BUDDIES_ENVIRONMENT_NAME`，让多台电脑或 WSL 使用明确的环境身份和建议名称。
 
 用户提交新一轮输入时上报 `working`；Codex 结束一轮时上报 `done`。不会自动上报生成过程中的「等用户授权」状态，因为该状态取决于 Codex 权限流程以及是否配置对应事件钩子。
 
