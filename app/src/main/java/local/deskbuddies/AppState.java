@@ -107,6 +107,13 @@ public final class AppState {
         String id = string(input, "agent_id", "");
         String status = string(input, "state", "");
         AgentStore.Agent old = store.get(id);
+        String eventKind = string(input, "event_kind", "state");
+        if (!eventKind.equals("state") && !eventKind.equals("activity"))
+            throw new IllegalArgumentException("event_kind must be state or activity");
+        // Background activity cannot dismiss a pending request for a human decision.
+        if (eventKind.equals("activity") && old != null && status.equals("working")
+                && old.effectiveState(System.currentTimeMillis()).equals("waiting"))
+            return new JSONObject().put("ok", true).put("applied", false).put("reason", "waiting_for_user");
         String defaultEmotion = status.equals("working") ? "focused" : status.equals("done") ? "happy"
             : status.equals("waiting") ? "curious" : status.equals("error") ? "confused" : "neutral";
         Object leaseValue = input.opt("lease_seconds");

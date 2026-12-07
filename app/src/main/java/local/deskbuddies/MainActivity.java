@@ -138,8 +138,9 @@ public final class MainActivity extends Activity {
     public static String stateLabel(String s) {
         switch (s) {
             case "working": return "工作中"; case "waiting": return "等你回应";
-            case "done": return "已完成"; case "error": return "遇到问题";
-            case "offline": return "已离线"; default: return "待机";
+            case "done": return "本轮结束"; case "error": return "遇到问题";
+            case "interrupted": return "已中断"; case "ended": return "会话已结束";
+            case "offline": return "暂无更新"; default: return "待机";
         }
     }
     private String moodLabel(String s) {
@@ -151,7 +152,7 @@ public final class MainActivity extends Activity {
     private int focusPriority(String state) {
         switch (state) {
             case "waiting": return 5; case "error": return 4; case "working": return 3;
-            case "done": return 2; case "idle": return 1; default: return 0;
+            case "done": return 2; case "interrupted": case "idle": return 1; default: return 0;
         }
     }
     private AgentStore.Agent groupFocus(EnvironmentGroup group, long now) {
@@ -232,17 +233,25 @@ public final class MainActivity extends Activity {
     }
 
     private void showNotificationSettings() {
+        final String[] types = {"需要回应", "本轮结束", "遇到问题"};
+        final String[] states = {"waiting", "done", "error"};
+        new AlertDialog.Builder(this).setTitle("伙伴提醒 · 选择类型")
+            .setItems(types, (dialog, which) -> showNotificationMode(states[which], types[which]))
+            .setNegativeButton("关闭", null).show();
+    }
+
+    private void showNotificationMode(String state, String title) {
         final String[] choices = {"静音通知", "声音", "震动", "声音和震动"};
-        new AlertDialog.Builder(this).setTitle("伙伴提醒")
-            .setSingleChoiceItems(choices, BuddyNotifications.mode(this), (dialog, which) -> {
-                BuddyNotifications.setMode(this, which);
+        new AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(choices, BuddyNotifications.mode(this, state), (dialog, which) -> {
+                BuddyNotifications.setMode(this, state, which);
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 19);
                 dialog.dismiss();
             })
             .setNeutralButton("说明", (dialog, which) -> new AlertDialog.Builder(this).setTitle("伙伴提醒")
-                .setMessage("任务完成、需要回应或出现问题时提醒。系统勿扰模式及系统通知设置可能影响声音和震动。")
+                .setMessage("需要回应、本轮结束或出现问题时分别提醒。系统勿扰模式及系统通知设置可能影响声音和震动。")
                 .setPositiveButton("知道了", null).show())
             .setNegativeButton("关闭", null).show();
     }
@@ -254,7 +263,7 @@ public final class MainActivity extends Activity {
             else if (which == 1) showAgents();
             else if (which == 2) showNotificationSettings();
             else new AlertDialog.Builder(this).setTitle("使用说明")
-                .setMessage("1. 将手机和 AI 设备连接到同一可信局域网。\n2. 在接入页面复制 MCP 地址与认证信息，填入 AI 客户端。\n3. 让 AI 在开始、等待、完成或出错时调用 publish_state；每个聊天使用独立 agent_id，同一环境共用 environment_id。\n4. 主页横条按运行环境分组；点「活跃」查看并行聊天，长按环境条可改名。\n\n连接本身不会自动读取 AI 的状态；需要 AI 主动调用工具，或由其运行环境配置事件钩子。常亮仅在本应用可见时生效。")
+                .setMessage("1. 将手机和 AI 设备连接到同一可信局域网。\n2. 在接入页面复制地址和配对密钥，按接入包为 Codex、Claude Code 或 Hermes 配置钩子。\n3. 钩子上报工作、等待及结束等状态；MCP 是可选的主动控制方式。\n4. 主页横条按运行环境分组；点「活跃」查看并行聊天，长按环境条可改名。\n\n具体可用事件取决于客户端版本和配置。常亮仅在本应用可见时生效。")
                 .setPositiveButton("知道了", null).show();
         }).setNegativeButton("关闭", null).show();
     }
@@ -325,7 +334,7 @@ public final class MainActivity extends Activity {
         String ip = AppState.address(); String base = "http://" + (ip == null ? "手机IP" : ip) + ":" + AppState.PORT;
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); layout.setPadding(dp(24), dp(8), dp(24), dp(8));
         TextView explanation = text((ip == null ? "手机尚未连接 Wi-Fi。先让手机与 AI 所在设备连接同一局域网。\n\n" : "让 AI 所在设备与手机处于同一可信局域网。\n\n")
-            + "HTTP 接口：\n" + base + "/v1/events\n\nMCP 地址：\n" + base + "/mcp\n\n配对密钥（仅分享给要接入的 AI）：\n" + app.token
+            + "手机根地址（钩子接入）：\n" + base + "\n\nMCP 地址（可选）：\n" + base + "/mcp\n\n配对密钥（仅分享给要接入的 AI）：\n" + app.token
             + "\n\n认证：Authorization: Bearer <配对密钥>\n\n每条聊天使用独立 agent_id；同一台电脑或运行环境的聊天共用 environment_id。环境名称首次上报后可在手机管理界面修改。"
             + "\n\n连接使用明文 HTTP，仅适合可信局域网，请勿暴露到公网。"
             + "\n\n常亮只在本应用可见时生效；电源键仍可手动熄屏。", 14, FG);
@@ -347,11 +356,11 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("连接桌面伙伴").setView(scroll)
             .setPositiveButton("复制接入配置", (d, w) -> {
                 try {
-                    JSONObject config = new JSONObject().put("url", base + "/mcp")
-                        .put("headers", new JSONObject().put("Authorization", "Bearer " + app.token));
+                    JSONObject config = new JSONObject().put("phone_url", base).put("pairing_token", app.token)
+                        .put("mcp_url", base + "/mcp");
                     ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    clipboard.setPrimaryClip(ClipData.newPlainText("桌面伙伴 MCP 配置", config.toString(2)));
-                    Toast.makeText(this, "已复制 MCP 地址和配对密钥", Toast.LENGTH_SHORT).show();
+                    clipboard.setPrimaryClip(ClipData.newPlainText("桌面伙伴接入配置", config.toString(2)));
+                    Toast.makeText(this, "已复制地址和配对密钥", Toast.LENGTH_SHORT).show();
                 } catch (Exception ignored) { }
             }).setNeutralButton("Wi-Fi 设置", (d, w) -> startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)))
             .setNegativeButton("关闭", null).show();

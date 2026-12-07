@@ -40,7 +40,7 @@ Content-Type: application/json
 | 字段 | 要求 |
 |---|---|
 | `agent_id` | 必填，1–64 个字母、数字或 `_ . : -`；每个 AI 会话使用独立 ID |
-| `state` | 必填：`idle`、`working`、`waiting`、`done`、`error`、`offline` |
+| `state` | 必填：`idle`、`working`、`waiting`、`done`、`error`、`interrupted`、`ended`、`offline`；`interrupted`、`ended` 需要 0.2.0 或更高版本 |
 | `environment_id` | 可选，1–64 个字母、数字或 `_ . : -`；同一电脑或运行环境下的聊天使用相同 ID；省略时每个聊天独立成组 |
 | `environment_name` | 可选，1–48 个字符；环境建议显示名，可在手机管理界面修改；省略时沿用伙伴名 |
 | `name` | 可选，1–48 个字符；聊天/会话显示名，新身份默认使用 `agent_id` |
@@ -49,9 +49,10 @@ Content-Type: application/json
 | `message` | 可选，最多 600 个字符 |
 | `task_id` | 可选，最多 100 个字符 |
 | `event_id` | 可选，最多 100 个字符；同一身份最近 256 个重复 ID 会被忽略 |
+| `event_kind` | 可选：`state`（默认）或 `activity`；当原状态有效且为 `waiting` 时，`activity` 类型的 `working` 更新被忽略，避免普通活动覆盖待回应 |
 | `lease_seconds` | 可选，30–3600 秒，默认 300 秒；长任务需定期刷新 |
 
-省略 `environment_id`、`environment_name`、`name`、`task`、`message`、`task_id` 时沿用已有值；可清空任务、消息和任务 ID。环境 ID、环境名和聊天名不能为空。手机端重命名的环境显示名优先于发送方提供的建议名。`GET /v1/agents` 中 `state` 是发送方最后上报的状态，`effective_state` 会在租约超时后显示离线。
+省略 `environment_id`、`environment_name`、`name`、`task`、`message`、`task_id` 时沿用已有值；可清空任务、消息和任务 ID。环境 ID、环境名和聊天名不能为空。手机端重命名的环境显示名优先于发送方提供的建议名。事件的完成状态代表一轮结束，不保证任务成功。`GET /v1/agents` 中 `state` 是最后被接受的状态，`effective_state` 会在租约超时后显示离线。
 
 `POST /v1/remove` 正文：
 

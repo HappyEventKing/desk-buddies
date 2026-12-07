@@ -12,7 +12,7 @@ public final class AgentStore {
     public static final int MAX_AGENTS = 24;
     private final Map<String, Agent> agents = new LinkedHashMap<>();
     private final Map<String, Boolean> recentEvents = new LinkedHashMap<>();
-    public static final String[] STATES = {"idle", "working", "waiting", "done", "error", "offline"};
+    public static final String[] STATES = {"idle", "working", "waiting", "done", "error", "interrupted", "ended", "offline"};
     public static final String[] EMOTIONS = {"neutral", "focused", "curious", "happy", "confused", "sleepy"};
 
     public static final class Agent {
@@ -88,7 +88,7 @@ public final class AgentStore {
             case "error": return 4;
             case "working": return 3;
             case "done": return 2;
-            case "idle": return 1;
+            case "interrupted": case "idle": return 1;
             default: return 0;
         }
     }

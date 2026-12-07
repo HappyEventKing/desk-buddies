@@ -2,7 +2,7 @@
 
 把 Android 手机变成多个 AI 共用的桌面状态屏。应用在手机上运行 HTTP 和 MCP 接收端；AI 所在的电脑或服务器只需能访问手机的局域网地址，不需要运行常驻中转程序。
 
-> 当前版本：0.1.0。可从 GitHub Release 下载正式签名 APK 和独立 AI 接入包。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
+> 当前版本：0.2.0。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
 
 ## 功能
 
@@ -20,11 +20,12 @@
 1. 安装并打开 APK。同签名版本可覆盖安装并保留伙伴记录与配对密钥。
 2. 让手机和 AI 运行设备连接到同一个可信局域网。
 3. 在应用中打开「连接与管理」，查看 MCP 地址和配对密钥；把配对密钥作为秘密保存。
-4. 将 [AI 配置指令](docs/AI-SETUP-PROMPT.md)或 Release 中的 AI 接入包交给目标电脑上的 AI；事件钩子直接通过 HTTP 上报，MCP 可供 AI 主动调用。
+4. 将 Release 中的 AI 接入包和 [AI 配置指令](docs/AI-SETUP-PROMPT.md)交给目标电脑上的 AI；事件钩子直接通过 HTTP 上报，MCP 可供 AI 主动调用。
 5. 在「伙伴与环境管理」查看聊天、修改环境显示名或移除记录；在通知设置中选择提醒方式。
 
 详细安装、接入和使用说明：
 
+- [多 Agent 钩子接入指南](docs/AGENT-HOOKS.md)
 - [完整使用指南](docs/USAGE.md)
 - [HTTP 接口与事件格式](docs/HTTP-API.md)
 - [Codex MCP 与生命周期钩子](docs/CODEX.md)
@@ -39,7 +40,8 @@ app/                  Android 应用源码与资源
 docs/                 使用、接口、Codex 和发布文档
 scripts/build.sh      APK 构建和签名
 scripts/send.py       单次 HTTP 状态上报，不驻留运行
-scripts/codex-hook.py Codex 生命周期事件适配器
+scripts/agent-hook.py Codex、Claude Code、Hermes 通用事件适配器
+scripts/codex-hook.py 旧版 Codex 适配器（兼容已有配置）
 scripts/test-core.sh  核心状态逻辑测试
 scripts/package-setup.py 生成独立 AI 接入包
 tests/test_device.py  已安装应用的 HTTP/MCP 集成测试
@@ -52,6 +54,7 @@ tests/test_device.py  已安装应用的 HTTP/MCP 集成测试
 ```bash
 bash scripts/build.sh debug
 bash scripts/test-core.sh
+python3 tests/test_hooks.py
 ```
 
 APK 输出到 `build/desk-buddies-debug.apk`。真机集成测试需要已安装并打开的**调试包**，因为测试通过 Android `run-as` 读取应用私有测试密钥：
@@ -64,7 +67,7 @@ ANDROID_SERIAL=<adb-device-id> python3 tests/test_device.py
 
 ### 获取可安装 APK
 
-在 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载正式签名 APK 和 AI 接入包。首次安装时按系统提示允许安装。正式签名包不能覆盖旧调试签名包；切换前需卸载旧包，卸载会清除手机上的伙伴记录和配对密钥。后续使用同一正式签名的版本可覆盖安装。
+当前源码配套 APK 是 [`dist/desk-buddies-0.2.0.apk`](dist/desk-buddies-0.2.0.apk)，AI 接入包是 [`dist/desk-buddies-ai-setup.zip`](dist/desk-buddies-ai-setup.zip)。也可从 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载。首次安装时按系统提示允许安装。正式签名包不能覆盖旧调试签名包；切换前需卸载旧包，卸载会清除手机上的伙伴记录和配对密钥。后续使用同一正式签名的版本可覆盖安装。
 
 ## 网络与安全
 

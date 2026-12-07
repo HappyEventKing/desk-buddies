@@ -1,5 +1,7 @@
 # Codex 接入
 
+> 新接入请优先使用[多 Agent 钩子指南](AGENT-HOOKS.md)和 `scripts/agent-hook.py`；本页的 `codex-hook.py` 为 0.1 版兼容配置。MCP 是可选功能。
+
 Codex 通过手机提供的 MCP Streamable HTTP 服务访问桌面伙伴。MCP 工具调用可由 Codex 主动发起；生命周期钩子可在用户开始新一轮输入和一轮结束时自动更新屏幕状态。
 
 ## 前提

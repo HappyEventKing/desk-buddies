@@ -98,7 +98,7 @@ public final class EventServer {
                 if (headers.containsKey("transfer-encoding")) throw new BadRequest(400, "Chunked requests are not supported");
                 String path = request[1], method = request[0];
                 if (path.equals("/health") && method.equals("GET")) {
-                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.1.0").toString());
+                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.2.0").toString());
                     return;
                 }
                 String auth = headers.get("authorization");
@@ -178,7 +178,7 @@ public final class EventServer {
                 if (!version.equals("2025-03-26") && !version.equals("2025-06-18")) version = "2025-06-18";
                 result = new JSONObject().put("protocolVersion", version)
                     .put("capabilities", new JSONObject().put("tools", new JSONObject()))
-                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.1.0"))
+                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.2.0"))
                     .put("instructions", "Use publish_state to show your task and expression on the Android desktop companion. "
                         + "Choose a unique agent_id for each AI chat. Set environment_id and environment_name so chats from one computer/runtime are grouped together; use the same environment_id for all chats in that environment. "
                         + "Use name as the chat's display name. Users can rename the environment in the phone app. Publish working, waiting, done or error as appropriate. "
@@ -227,6 +227,7 @@ public final class EventServer {
             .put("emotion", property("Expression to display").put("enum", jsonStrings(AgentStore.EMOTIONS)))
             .put("task", property("Short task title").put("maxLength", 120))
             .put("message", property("Short message to the user").put("maxLength", 600))
+            .put("event_kind", property("state (default), or activity which cannot clear a pending waiting state").put("enum", jsonStrings(new String[]{"state", "activity"})))
             .put("task_id", property("Optional task identifier").put("maxLength", 100))
             .put("event_id", property("Optional unique event ID for retry deduplication").put("maxLength", 100))
             .put("lease_seconds", new JSONObject().put("type", "integer").put("minimum", 30).put("maximum", 3600).put("default", 300));

@@ -2,7 +2,7 @@
 
 ## 安装应用
 
-从 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载正式签名 APK。自行构建的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
+从本地 `dist/desk-buddies-0.2.0.apk` 安装当前版本；[GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 目前仍为 0.1.0。自行构建的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
 
 使用 ADB 安装：
 
@@ -40,7 +40,7 @@ adb shell am start -n local.deskbuddies/.MainActivity
 
 ## 发送状态
 
-状态包括 `idle`（待机）、`working`（工作中）、`waiting`（等你回应）、`done`（已完成）、`error`（遇到问题）和 `offline`（离线）。可以选择 `neutral`、`focused`、`curious`、`happy`、`confused` 或 `sleepy` 表情。
+状态包括 `idle`（待机）、`working`（工作中）、`waiting`（等你回应）、`done`（本轮结束）、`error`（遇到问题）、`interrupted`（已中断）、`ended`（会话已结束）和 `offline`（暂无更新）。可以选择 `neutral`、`focused`、`curious`、`happy`、`confused` 或 `sleepy` 表情。
 
 也可通过附带脚本发送单个 HTTP 事件：
 
@@ -64,7 +64,7 @@ python3 scripts/send.py \
 - 底部横条按运行环境分组，点击可查看该环境的主要聊天；长按可修改环境名。「活跃」按钮会列出工作中、等你回应或遇到问题的聊天，点选后固定查看。
 - 打开「连接与管理」→「管理伙伴与环境名称」查看会话身份与任务、重命名环境、固定查看或移除本地聊天记录。移除记录不会禁止该 AI 再次上报。
 - 如需撤销所有已配置客户端的访问，在「接入 AI」中更换配对密钥，并更新每个客户端的凭据。
-- 通知可设置为静音、声音、震动或声音加震动。Android 13 及以上需要授权通知；Android 8 及以上也可在系统通知渠道中单独修改声音和震动。
+- 通知可按需要回应、本轮结束和遇到问题分别设置为静音、声音、震动或声音加震动。Android 13 及以上需要授权通知；Android 8 及以上也可在系统通知渠道中单独修改声音和震动。
 
 状态在租约期内没有新上报时显示离线。通用 HTTP/MCP 上报默认租约为 300 秒（5 分钟）；本仓库的 Codex 生命周期钩子设置为 3600 秒（1 小时）。支持自定义租约的客户端可设为 30–3600 秒。租约超时表示手机没有收到更新，不一定代表运行设备已经关机。
 

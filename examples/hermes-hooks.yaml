@@ -1,0 +1,22 @@
+hooks:
+  on_session_start:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  pre_llm_call:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  on_human_input_request:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  on_human_input_resolved:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  on_session_end:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  on_session_finalize:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  agent_loop_stopped:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3

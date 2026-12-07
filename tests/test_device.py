@@ -3,11 +3,13 @@ import concurrent.futures
 import json
 import os
 import subprocess
+import sys
 import unittest
 import urllib.error
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ADB = os.environ.get("ADB", os.path.expanduser("~/.local/share/android-tools/platform-tools/adb"))
 SERIAL = os.environ.get("ANDROID_SERIAL", "IFOJFYT4MFS4Z9VK")
@@ -90,6 +92,42 @@ class DeviceTest(unittest.TestCase):
             self.assertEqual(agents[agent]["task"], "任务 " + str(i))
         self.assertEqual(self.request("/v1/remove", {"agent_id": ids[0]})[0], 200)
         self.assertNotIn(ids[0], [a["agent_id"] for a in self.request("/v1/agents")[1]["agents"]])
+
+    def test_activity_does_not_clear_waiting(self):
+        aid = self.agent_id("waiting")
+        self.assertTrue(self.request("/v1/events", dict(agent_id=aid, state="waiting"))[1]["applied"])
+        result = self.request("/v1/events", dict(agent_id=aid, state="working", event_kind="activity"))[1]
+        self.assertFalse(result["applied"])
+        agent = next(a for a in self.request("/v1/agents")[1]["agents"] if a["agent_id"] == aid)
+        self.assertEqual(agent["state"], "waiting")
+        self.assertTrue(self.request("/v1/events", dict(agent_id=aid, state="working", event_kind="state"))[1]["applied"])
+        self.assertEqual(self.request("/v1/events", dict(agent_id=aid, state="working", event_kind="invalid"))[0], 400)
+        for state in ("interrupted", "ended"):
+            self.assertTrue(self.request("/v1/events", dict(agent_id=aid, state=state))[1]["applied"])
+            agent = next(a for a in self.request("/v1/agents")[1]["agents"] if a["agent_id"] == aid)
+            self.assertEqual(agent["effective_state"], state)
+
+    def test_adapter_events_reach_phone(self):
+        import hashlib
+        script = Path(__file__).resolve().parents[1] / "scripts" / "agent-hook.py"
+        env = dict(os.environ, DESK_BUDDIES_URL=BASE, DESK_BUDDIES_TOKEN=self.token,
+                   DESK_BUDDIES_ENVIRONMENT_ID=self.prefix + "env")
+        cases = [("codex", "UserPromptSubmit", {}, "working"),
+                 ("claude", "PermissionRequest", {}, "waiting"),
+                 ("hermes", "on_session_end", {"extra": {"completed": True}}, "done")]
+        ids = []
+        for agent, event, extra, expected in cases:
+            session = self.prefix + agent
+            aid = agent + "." + hashlib.sha256(session.encode()).hexdigest()[:24]
+            self.created.add(aid); ids.append(aid)
+            value = dict(hook_event_name=event, session_id=session, **extra)
+            subprocess.run([sys.executable, str(script), "--agent", agent], input=json.dumps(value),
+                           text=True, env=env, check=True, timeout=5)
+            data = self.request("/v1/agents")[1]["agents"]
+            saved = next(item for item in data if item["agent_id"] == aid)
+            self.assertEqual(saved["state"], expected)
+            self.assertEqual(saved["environment_id"], env["DESK_BUDDIES_ENVIRONMENT_ID"])
+        self.assertEqual(len(set(ids)), 3)
 
     def test_mcp_lifecycle_and_tools(self):
         def rpc(method, params=None, request_id=1):

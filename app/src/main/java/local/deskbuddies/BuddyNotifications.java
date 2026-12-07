@@ -16,18 +16,23 @@ import android.provider.Settings;
 /** User-configurable alerts. Repeated updates within the same state do not alert again. */
 public final class BuddyNotifications {
     private BuddyNotifications() { }
-    public static int mode(Context c) { return c.getSharedPreferences("notifications", 0).getInt("mode", 3); }
-    public static void setMode(Context c, int mode) { c.getSharedPreferences("notifications", 0).edit().putInt("mode", mode).apply(); }
+    public static int mode(Context c, String state) {
+        android.content.SharedPreferences p = c.getSharedPreferences("notifications", 0);
+        return p.getInt("mode_" + state, p.getInt("mode", 3));
+    }
+    public static void setMode(Context c, String state, int mode) {
+        c.getSharedPreferences("notifications", 0).edit().putInt("mode_" + state, mode).apply();
+    }
 
     public static void show(Context c, AgentStore.Agent agent) {
         if (!"waiting".equals(agent.state) && !"done".equals(agent.state) && !"error".equals(agent.state)) return;
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        int mode = mode(c);
+        int mode = mode(c, agent.state);
         NotificationManager manager = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         boolean sound = mode == 1 || mode == 3, vibrate = mode == 2 || mode == 3;
-        String channelId = "buddy_alert_" + mode;
+        String channelId = "buddy_alert_" + agent.state + "_" + mode;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(channelId, "伙伴提醒 · " + new String[]{"静音", "声音", "震动", "声音与震动"}[mode], NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel channel = new NotificationChannel(channelId, "伙伴提醒 · " + MainActivity.stateLabel(agent.state) + " · " + new String[]{"静音", "声音", "震动", "声音与震动"}[mode], NotificationManager.IMPORTANCE_DEFAULT);
             channel.enableVibration(vibrate);
             if (vibrate) channel.setVibrationPattern(new long[]{0, 180, 100, 180});
             Uri uri = sound ? Settings.System.DEFAULT_NOTIFICATION_URI : null;

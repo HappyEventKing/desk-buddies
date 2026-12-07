@@ -1,0 +1,37 @@
+[hooks]
+
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
+
+[[hooks.UserPromptSubmit]]
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
+
+[[hooks.PermissionRequest]]
+[[hooks.PermissionRequest.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
+
+[[hooks.Interrupt]]
+[[hooks.Interrupt.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
+
+[[hooks.SessionEnd]]
+[[hooks.SessionEnd.hooks]]
+type = "command"
+command = "python3 /ABSOLUTE/PATH/agent-hook.py --agent codex"
+timeout = 3
