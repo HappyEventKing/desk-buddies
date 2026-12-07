@@ -2,7 +2,7 @@
 
 ## 安装应用
 
-从本地 `dist/desk-buddies-0.2.0.apk` 安装当前版本；[GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 目前仍为 0.1.0。自行构建的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
+[GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 提供已发布的安装包。自行构建的调试 APK 位于 `build/desk-buddies-debug.apk`。Android Studio / Gradle 项目也可构建安装包；本仓库脚本构建说明见[构建指南](BUILDING.md)。
 
 使用 ADB 安装：
 
@@ -66,7 +66,9 @@ python3 scripts/send.py \
 - 如需撤销所有已配置客户端的访问，在「接入 AI」中更换配对密钥，并更新每个客户端的凭据。
 - 通知可按需要回应、本轮结束和遇到问题分别设置为静音、声音、震动或声音加震动。Android 13 及以上需要授权通知；Android 8 及以上也可在系统通知渠道中单独修改声音和震动。
 
-状态在租约期内没有新上报时显示离线。通用 HTTP/MCP 上报默认租约为 300 秒（5 分钟）；本仓库的 Codex 生命周期钩子设置为 3600 秒（1 小时）。支持自定义租约的客户端可设为 30–3600 秒。租约超时表示手机没有收到更新，不一定代表运行设备已经关机。
+手机至少 24 小时没有收到聊天的有效状态更新时显示离线，不代表电脑一定关机。为兼容旧客户端，仍接受 30–86400 秒的租约，但小于 86400 秒也按 24 小时判断。钩子没有持续心跳，长时间工作或等待回应可能显示离线。
+
+最多保存 300 条聊天状态。距最后一次有效更新满 15 天的记录会在应用运行或收到请求时自动移除；达到上限时，新聊天会替换最后更新最早的记录，即使该记录尚未离线。移除仅影响手机上的状态；聊天再次上报会重新出现。同一环境的最后一条聊天被移除后，环境不再显示；本机保存的环境重命名在该环境重新上报时仍会使用。
 
 ## 网络安全
 

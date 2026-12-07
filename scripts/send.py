@@ -19,7 +19,7 @@ parser.add_argument("--emotion", choices=["neutral", "focused", "curious", "happ
 parser.add_argument("--task", default="")
 parser.add_argument("--message", default="")
 parser.add_argument("--task-id", default="")
-parser.add_argument("--lease", type=int, default=300, help="Seconds until offline; refresh before expiry")
+parser.add_argument("--lease", type=int, default=86400, help="Seconds until offline (minimum effective delay: 86400)")
 args = parser.parse_args()
 token = os.environ.get("DESK_BUDDIES_TOKEN")
 if not token:

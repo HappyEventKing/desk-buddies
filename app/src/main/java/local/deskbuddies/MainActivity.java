@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     }
     private final Handler handler = new Handler();
     private final Runnable tick = new Runnable() {
-        @Override public void run() { render(); handler.postDelayed(this, 1000); }
+        @Override public void run() { app.pruneExpired(); render(); handler.postDelayed(this, 1000); }
     };
 
     @Override public void onCreate(Bundle bundle) {

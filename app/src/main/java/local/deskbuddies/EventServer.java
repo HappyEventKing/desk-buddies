@@ -98,12 +98,13 @@ public final class EventServer {
                 if (headers.containsKey("transfer-encoding")) throw new BadRequest(400, "Chunked requests are not supported");
                 String path = request[1], method = request[0];
                 if (path.equals("/health") && method.equals("GET")) {
-                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.2.0").toString());
+                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.2.1").toString());
                     return;
                 }
                 String auth = headers.get("authorization");
                 if (auth == null || !MessageDigest.isEqual(auth.getBytes(UTF8),
                     ("Bearer " + app.token).getBytes(UTF8))) throw new BadRequest(401, "Bearer token required");
+                app.pruneExpired();
                 if (path.equals("/v1/agents") && method.equals("GET")) {
                     respond(s, 200, new JSONObject().put("agents", app.agents()).toString()); return;
                 }
@@ -178,11 +179,11 @@ public final class EventServer {
                 if (!version.equals("2025-03-26") && !version.equals("2025-06-18")) version = "2025-06-18";
                 result = new JSONObject().put("protocolVersion", version)
                     .put("capabilities", new JSONObject().put("tools", new JSONObject()))
-                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.2.0"))
+                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.2.1"))
                     .put("instructions", "Use publish_state to show your task and expression on the Android desktop companion. "
                         + "Choose a unique agent_id for each AI chat. Set environment_id and environment_name so chats from one computer/runtime are grouped together; use the same environment_id for all chats in that environment. "
                         + "Use name as the chat's display name. Users can rename the environment in the phone app. Publish working, waiting, done or error as appropriate. "
-                        + "Refresh at least every 60 seconds for long tasks; default lease is 300 seconds. Expressions are presentation signals.");
+                        + "Records show offline after at least 24 hours without updates and are removed after 15 days. Expressions are presentation signals.");
                 break;
             case "ping": result = new JSONObject(); break;
             case "tools/list": result = new JSONObject().put("tools", toolList()); break;
@@ -230,7 +231,7 @@ public final class EventServer {
             .put("event_kind", property("state (default), or activity which cannot clear a pending waiting state").put("enum", jsonStrings(new String[]{"state", "activity"})))
             .put("task_id", property("Optional task identifier").put("maxLength", 100))
             .put("event_id", property("Optional unique event ID for retry deduplication").put("maxLength", 100))
-            .put("lease_seconds", new JSONObject().put("type", "integer").put("minimum", 30).put("maximum", 3600).put("default", 300));
+            .put("lease_seconds", new JSONObject().put("type", "integer").put("minimum", 30).put("maximum", 86400).put("default", 86400));
         JSONObject schema = new JSONObject().put("type", "object").put("properties", props)
             .put("required", new JSONArray().put("agent_id").put("state"));
         return new JSONArray()

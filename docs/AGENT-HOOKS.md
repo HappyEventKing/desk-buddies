@@ -37,6 +37,6 @@
 
 ## 活动状态和提醒
 
-脚本还支持 `PreToolUse` / `PostToolUse` / `PreCompact` / `PostCompact`，以及 Hermes `pre_tool_call` / `post_tool_call` / `post_compaction`，示例默认不启用，避免高频进程和网络请求。若自行启用，它们以 `event_kind=activity` 发送，手机处于 `waiting` 时不会被普通活动覆盖；通过明确的新一轮、回应或结束事件恢复。钩子不做持续心跳：租约为 1 小时，长时间没有事件可能暂时显示离线。
+脚本还支持 `PreToolUse` / `PostToolUse` / `PreCompact` / `PostCompact`，以及 Hermes `pre_tool_call` / `post_tool_call` / `post_compaction`，示例默认不启用，避免高频进程和网络请求。若自行启用，它们以 `event_kind=activity` 发送，手机处于 `waiting` 时不会被普通活动覆盖；通过明确的新一轮、回应或结束事件恢复。钩子不做持续心跳；新版手机应用在至少 24 小时没有有效更新后显示离线。为兼容旧版应用，钩子仍发送 1 小时租约；旧版应用仍按 1 小时判断。
 
 手机可分别设置“需要回应”“本轮结束”“遇到问题”的静音、声音、震动或二者兼有。同一聊天重复相同状态不会重复提醒；不同会话分别提醒。现有 `done` 状态在界面中显示“本轮结束”，并非任务成功证明。

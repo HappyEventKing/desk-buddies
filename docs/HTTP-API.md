@@ -33,7 +33,7 @@ Content-Type: application/json
   "message": "正在核对会议时间。",
   "task_id": "calendar-42",
   "event_id": "calendar-42-001",
-  "lease_seconds": 300
+  "lease_seconds": 86400
 }
 ```
 
@@ -50,9 +50,9 @@ Content-Type: application/json
 | `task_id` | 可选，最多 100 个字符 |
 | `event_id` | 可选，最多 100 个字符；同一身份最近 256 个重复 ID 会被忽略 |
 | `event_kind` | 可选：`state`（默认）或 `activity`；当原状态有效且为 `waiting` 时，`activity` 类型的 `working` 更新被忽略，避免普通活动覆盖待回应 |
-| `lease_seconds` | 可选，30–3600 秒，默认 300 秒；长任务需定期刷新 |
+| `lease_seconds` | 可选，30–86400 秒，默认 86400 秒；为兼容旧客户端，短于 86400 秒的租约仍接受，但离线判定至少等待 24 小时 |
 
-省略 `environment_id`、`environment_name`、`name`、`task`、`message`、`task_id` 时沿用已有值；可清空任务、消息和任务 ID。环境 ID、环境名和聊天名不能为空。手机端重命名的环境显示名优先于发送方提供的建议名。事件的完成状态代表一轮结束，不保证任务成功。`GET /v1/agents` 中 `state` 是最后被接受的状态，`effective_state` 会在租约超时后显示离线。
+省略 `environment_id`、`environment_name`、`name`、`task`、`message`、`task_id` 时沿用已有值；可清空任务、消息和任务 ID。环境 ID、环境名和聊天名不能为空。手机端重命名的环境显示名优先于发送方提供的建议名。事件的完成状态代表一轮结束，不保证任务成功。`GET /v1/agents` 中 `state` 是最后被接受的状态，`effective_state` 会在至少 24 小时无更新后显示离线。记录在 15 天无有效更新后清理；300 条满时新记录替换最后更新最早的记录。
 
 `POST /v1/remove` 正文：
 

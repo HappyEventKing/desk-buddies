@@ -14,7 +14,7 @@ public final class AgentStoreTest {
         catch (IllegalArgumentException expected) { assertions++; }
     }
     public static void main(String[] args) {
-        AgentStore s = new AgentStore(); long now = 100000;
+        AgentStore s = new AgentStore(); long now = 10000000000L;
         check(s.focus(now) == null, "Empty store");
         s.update(a("codex", "working", now, 30000), "start");
         s.update(a("hermes", "waiting", now - 10, 30000), "start");
@@ -27,20 +27,28 @@ public final class AgentStoreTest {
         check(s.focus(now + 20).id.equals("codex"), "Working outranks done/idle");
         s.update(a("research", "error", now + 30, 30000), "error");
         check(s.focus(now + 30).id.equals("research"), "Error outranks working");
-        check(s.get("codex").effectiveState(now + 29999).equals("working"), "Lease valid before boundary");
-        check(s.get("codex").effectiveState(now + 30000).equals("offline"), "Lease expires at boundary");
-        s.update(a("fresh", "idle", now + 30001, 30000), "");
-        check(s.focus(now + 60000).id.equals("fresh"), "Online idle outranks offline waiting/error");
+        check(s.get("codex").effectiveState(now + AgentStore.OFFLINE_MILLIS - 1).equals("working"), "Lease valid before boundary");
+        check(s.get("codex").effectiveState(now + AgentStore.OFFLINE_MILLIS).equals("offline"), "Lease expires at boundary");
+        s.update(a("fresh", "idle", now + AgentStore.OFFLINE_MILLIS + 31, 30000), "");
+        check(s.focus(now + AgentStore.OFFLINE_MILLIS + 32).id.equals("fresh"), "Online idle outranks offline waiting/error");
         s.snapshot().clear(); check(s.snapshot().size() == 4, "Snapshot is defensive");
         rejects(() -> s.update(a("bad id", "idle", now, 30000), ""));
         rejects(() -> s.update(a("ok", "unknown", now, 30000), ""));
         rejects(() -> s.update(a("ok", "idle", now, 29999), ""));
-        rejects(() -> s.update(a("ok", "idle", now, 3600001), ""));
+        rejects(() -> s.update(a("ok", "idle", now, 86400001), ""));
         AgentStore full = new AgentStore();
-        for (int i = 0; i < AgentStore.MAX_AGENTS; i++) full.update(a("ai" + i, "idle", now, 30000), "");
-        rejects(() -> full.update(a("overflow", "idle", now, 30000), ""));
-        check(full.update(a("ai0", "done", now, 30000), ""), "Existing agents update at capacity");
+        for (int i = 0; i < AgentStore.MAX_AGENTS; i++) full.update(a("ai" + i, "idle", now + i, 30000), "");
+        check(full.update(a("overflow", "idle", now + 500, 30000), ""), "New agent accepted at capacity");
+        check(full.get("ai0") == null && full.get("ai1") != null && full.snapshot().size() == 300, "Oldest agent evicted");
+        check(full.update(a("ai2", "done", now + 501, 30000), ""), "Existing agents update at capacity");
         full.remove("ai1"); check(full.update(a("new", "idle", now, 30000), ""), "Removed slots can be reused");
+        AgentStore expiry = new AgentStore();
+        expiry.update(a("old", "waiting", now, 30000), "event");
+        expiry.update(a("newer", "working", now + 1, 30000), "");
+        check(!expiry.prune(now + AgentStore.RETENTION_MILLIS - 1), "Retention before boundary");
+        check(expiry.prune(now + AgentStore.RETENTION_MILLIS), "Retention boundary prunes");
+        check(expiry.get("old") == null && expiry.get("newer") != null, "Only expired record removed");
+        check(expiry.update(a("old", "working", now + AgentStore.RETENTION_MILLIS, 30000), "event"), "Removed session can return");
         System.out.println("AgentStore: " + assertions + " assertions passed");
     }
 }

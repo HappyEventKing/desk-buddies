@@ -70,7 +70,7 @@ class DeviceTest(unittest.TestCase):
         self.assertEqual(saved["state"], "working")
         self.assertEqual(saved["message"], "你好，桌面！")
         for field, bad in [("state", "bogus"), ("emotion", "bogus"), ("name", 123), ("lease_seconds", 29),
-                           ("lease_seconds", 3601), ("lease_seconds", 30.5), ("message", "x" * 601)]:
+                           ("lease_seconds", 86401), ("lease_seconds", 30.5), ("message", "x" * 601)]:
             with self.subTest(field=field, value=str(bad)[:20]):
                 invalid = dict(event, event_id="two")
                 invalid[field] = bad

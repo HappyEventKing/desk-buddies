@@ -59,6 +59,7 @@ public final class AppState {
                     a.getLong("lease_seconds") * 1000), "");
             }
         } catch (Exception ignored) { /* Recover valid records already loaded from a damaged snapshot. */ }
+        pruneExpired();
     }
 
     private static String newToken() {
@@ -104,6 +105,7 @@ public final class AppState {
     }
 
     public synchronized JSONObject publish(JSONObject input) throws JSONException {
+        pruneExpired();
         String id = string(input, "agent_id", "");
         String status = string(input, "state", "");
         AgentStore.Agent old = store.get(id);
@@ -120,8 +122,8 @@ public final class AppState {
         if (leaseValue != null && (!(leaseValue instanceof Number)
                 || ((Number) leaseValue).doubleValue() != ((Number) leaseValue).longValue()))
             throw new IllegalArgumentException("lease_seconds must be an integer");
-        long lease = input.optLong("lease_seconds", 300);
-        if (lease < 30 || lease > 3600) throw new IllegalArgumentException("lease_seconds must be 30-3600");
+        long lease = input.optLong("lease_seconds", 86400);
+        if (lease < 30 || lease > 86400) throw new IllegalArgumentException("lease_seconds must be 30-86400");
         String eventId = string(input, "event_id", "");
         if (eventId.length() > 100) throw new IllegalArgumentException("event_id too long");
         AgentStore.Agent agent = new AgentStore.Agent(id,
@@ -143,8 +145,13 @@ public final class AppState {
 
     public synchronized void remove(String id) { store.remove(id); save(); }
 
+    public synchronized void pruneExpired() {
+        if (store.prune(System.currentTimeMillis())) save();
+    }
+
     private void save() {
-        prefs.edit().putString("agents", agents().toString()).apply();
+        if (!prefs.edit().putString("agents", agents().toString()).commit())
+            throw new IllegalStateException("Unable to persist agent state");
         revision++;
     }
 

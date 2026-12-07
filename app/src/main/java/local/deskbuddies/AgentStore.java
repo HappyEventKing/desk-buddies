@@ -9,7 +9,9 @@ import java.util.Map;
 
 /** Android-independent state machine. All mutating and snapshot operations are synchronized. */
 public final class AgentStore {
-    public static final int MAX_AGENTS = 24;
+    public static final int MAX_AGENTS = 300;
+    public static final long OFFLINE_MILLIS = 24L * 60 * 60 * 1000;
+    public static final long RETENTION_MILLIS = 15L * OFFLINE_MILLIS;
     private final Map<String, Agent> agents = new LinkedHashMap<>();
     private final Map<String, Boolean> recentEvents = new LinkedHashMap<>();
     public static final String[] STATES = {"idle", "working", "waiting", "done", "error", "interrupted", "ended", "offline"};
@@ -31,7 +33,7 @@ public final class AgentStore {
             this.updatedAt = updatedAt; this.leaseMillis = leaseMillis;
         }
         public String effectiveState(long now) {
-            return now - updatedAt >= leaseMillis ? "offline" : state;
+            return now - updatedAt >= Math.max(OFFLINE_MILLIS, leaseMillis) ? "offline" : state;
         }
     }
 
@@ -53,12 +55,16 @@ public final class AgentStore {
             throw new IllegalArgumentException("environment_name must have 1-48 characters");
         if (agent.task.length() > 120 || agent.message.length() > 600 || agent.taskId.length() > 100)
             throw new IllegalArgumentException("task/message/task_id too long");
-        if (agent.leaseMillis < 30000 || agent.leaseMillis > 3600000)
-            throw new IllegalArgumentException("lease_seconds must be between 30 and 3600");
+        if (agent.leaseMillis < 30000 || agent.leaseMillis > OFFLINE_MILLIS)
+            throw new IllegalArgumentException("lease_seconds must be between 30 and 86400");
         String key = agent.id + "/" + eventId;
         if (!eventId.isEmpty() && recentEvents.containsKey(key)) return false;
-        if (!agents.containsKey(agent.id) && agents.size() >= MAX_AGENTS)
-            throw new IllegalArgumentException("Too many agents (maximum 24); remove an old agent first");
+        if (!agents.containsKey(agent.id) && agents.size() >= MAX_AGENTS) {
+            Agent oldest = null;
+            for (Agent current : agents.values())
+                if (oldest == null || current.updatedAt < oldest.updatedAt) oldest = current;
+            if (oldest != null) remove(oldest.id);
+        }
         agents.put(agent.id, agent);
         if (!eventId.isEmpty()) {
             recentEvents.put(key, true);
@@ -69,7 +75,19 @@ public final class AgentStore {
 
     public synchronized List<Agent> snapshot() { return new ArrayList<>(agents.values()); }
     public synchronized Agent get(String id) { return agents.get(id); }
-    public synchronized void remove(String id) { agents.remove(id); }
+    public synchronized void remove(String id) {
+        agents.remove(id);
+        java.util.Iterator<String> keys = recentEvents.keySet().iterator();
+        while (keys.hasNext()) if (keys.next().startsWith(id + "/")) keys.remove();
+    }
+
+    public synchronized boolean prune(long now) {
+        List<String> expired = new ArrayList<>();
+        for (Agent agent : agents.values())
+            if (now - agent.updatedAt >= RETENTION_MILLIS) expired.add(agent.id);
+        for (String id : expired) remove(id);
+        return !expired.isEmpty();
+    }
 
     public synchronized Agent focus(long now) {
         List<Agent> list = snapshot();
