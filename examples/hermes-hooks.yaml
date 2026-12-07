@@ -20,3 +20,12 @@ hooks:
   agent_loop_stopped:
     - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
       timeout: 3
+  pre_tool_call:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  post_tool_call:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3
+  post_compaction:
+    - command: "python3 /ABSOLUTE/PATH/agent-hook.py --agent hermes"
+      timeout: 3

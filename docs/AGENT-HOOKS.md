@@ -37,6 +37,6 @@
 
 ## 活动状态和提醒
 
-脚本还支持 `PreToolUse` / `PostToolUse` / `PreCompact` / `PostCompact`，以及 Hermes `pre_tool_call` / `post_tool_call` / `post_compaction`，示例默认不启用，避免高频进程和网络请求。若自行启用，它们以 `event_kind=activity` 发送，手机处于 `waiting` 时不会被普通活动覆盖；通过明确的新一轮、回应或结束事件恢复。钩子不做持续心跳；新版手机应用在至少 24 小时没有有效更新后显示离线。为兼容旧版应用，钩子仍发送 1 小时租约；旧版应用仍按 1 小时判断。
+示例默认启用适配器已支持的工具执行与上下文压缩事件：Codex / Claude Code 的 `PreToolUse`、`PostToolUse`、`PreCompact`、`PostCompact`，Claude Code 还包括 `PostToolUseFailure`；Hermes 包括 `pre_tool_call`、`post_tool_call`、`post_compaction`。这些事件以 `event_kind=activity` 发送，手机处于 `waiting` 时不会被普通活动覆盖；通过明确的新一轮、回应或结束事件恢复。工具事件可能非常频繁，每次都会启动脚本并发送请求；按需要可从客户端配置中移除这些事件。配置需合并到已安装的客户端，示例更新不会自动修改已有配置。客户端事件集合会随版本变化，请跳过不支持的事件。钩子不做持续心跳；新版手机应用在至少 24 小时没有有效更新后显示离线。为兼容旧版应用，钩子仍发送 1 小时租约；旧版应用仍按 1 小时判断。
 
 手机可分别设置“需要回应”“本轮结束”“遇到问题”的静音、声音、震动或二者兼有。同一聊天重复相同状态不会重复提醒；不同会话分别提醒。现有 `done` 状态在界面中显示“本轮结束”，并非任务成功证明。
