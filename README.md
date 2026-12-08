@@ -2,14 +2,14 @@
 
 把 Android 手机变成多个 AI 共用的桌面状态屏。应用在手机上运行 HTTP 和 MCP 接收端；AI 所在的电脑或服务器只需能访问手机的局域网地址，不需要运行常驻中转程序。
 
-> 当前版本：0.2.1。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
+> 当前版本：0.2.2。最低 SDK 声明为 Android 4.0（API 14），已验证的版本范围见[验证记录](VALIDATION.md)。
 
 ## 功能
 
 - 横屏桌面界面、时钟、表情、工作状态和任务消息。
 - 支持多个电脑/运行环境及其并行聊天；底部按环境分组，可查看活跃聊天并修改环境显示名。
 - 可自动聚焦等待回应的聊天，也可手动固定查看；只有一个环境时隐藏环境切换条。
-- 应用显示在前台时保持屏幕常亮，可调暗屏幕。
+- 应用显示在前台时保持屏幕常亮，可手动调暗，也可设置每天自动调暗和恢复。
 - 任务完成、等待回应或出错时发送通知，支持静音、声音、震动、声音加震动。
 - 手机直接接收带配对密钥的 HTTP 或 MCP 请求，无云端服务。
 
@@ -67,7 +67,7 @@ ANDROID_SERIAL=<adb-device-id> python3 tests/test_device.py
 
 ### 获取可安装 APK
 
-已发布的 APK 是 [`dist/desk-buddies-0.2.1.apk`](dist/desk-buddies-0.2.1.apk)，AI 接入包是 [`dist/desk-buddies-ai-setup.zip`](dist/desk-buddies-ai-setup.zip)。也可从 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载。首次安装时按系统提示允许安装。正式签名包不能覆盖旧调试签名包；切换前需卸载旧包，卸载会清除手机上的伙伴记录和配对密钥。后续使用同一正式签名的版本可覆盖安装。
+已发布的 APK 是 [`dist/desk-buddies-0.2.2.apk`](dist/desk-buddies-0.2.2.apk)，AI 接入包是 [`dist/desk-buddies-ai-setup.zip`](dist/desk-buddies-ai-setup.zip)。也可从 [GitHub Release](https://github.com/HappyEventKing/desk-buddies/releases/latest) 下载。首次安装时按系统提示允许安装。正式签名包不能覆盖旧调试签名包；切换前需卸载旧包，卸载会清除手机上的伙伴记录和配对密钥。后续使用同一正式签名的版本可覆盖安装。
 
 ## 网络与安全
 

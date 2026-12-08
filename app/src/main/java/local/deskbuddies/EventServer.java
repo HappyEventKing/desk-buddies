@@ -98,7 +98,7 @@ public final class EventServer {
                 if (headers.containsKey("transfer-encoding")) throw new BadRequest(400, "Chunked requests are not supported");
                 String path = request[1], method = request[0];
                 if (path.equals("/health") && method.equals("GET")) {
-                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.2.1").toString());
+                    respond(s, 200, new JSONObject().put("ok", true).put("name", "Desk Buddies").put("version", "0.2.2").toString());
                     return;
                 }
                 String auth = headers.get("authorization");
@@ -179,7 +179,7 @@ public final class EventServer {
                 if (!version.equals("2025-03-26") && !version.equals("2025-06-18")) version = "2025-06-18";
                 result = new JSONObject().put("protocolVersion", version)
                     .put("capabilities", new JSONObject().put("tools", new JSONObject()))
-                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.2.1"))
+                    .put("serverInfo", new JSONObject().put("name", "desk-buddies").put("version", "0.2.2"))
                     .put("instructions", "Use publish_state to show your task and expression on the Android desktop companion. "
                         + "Choose a unique agent_id for each AI chat. Set environment_id and environment_name so chats from one computer/runtime are grouped together; use the same environment_id for all chats in that environment. "
                         + "Use name as the chat's display name. Users can rename the environment in the phone app. Publish working, waiting, done or error as appropriate. "

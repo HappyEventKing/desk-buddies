@@ -2,6 +2,7 @@ package local.deskbuddies;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -11,12 +12,15 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,6 +29,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Calendar;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +46,10 @@ public final class MainActivity extends Activity {
     private FaceView face;
     private Button auto, nightButton, sessionButton;
     private String pinned, rosterSignature = "";
-    private boolean night;
+    private NightMode nightMode;
+    private View nightCover;
+    private boolean nightSettingsOpen;
+    private Boolean appliedNight, appliedBlack;
     private static final class EnvironmentGroup {
         final String id;
         final List<AgentStore.Agent> agents = new ArrayList<>();
@@ -49,7 +57,7 @@ public final class MainActivity extends Activity {
     }
     private final Handler handler = new Handler();
     private final Runnable tick = new Runnable() {
-        @Override public void run() { app.pruneExpired(); render(); handler.postDelayed(this, 1000); }
+        @Override public void run() { applyBrightness(); app.pruneExpired(); render(); handler.postDelayed(this, 1000); }
     };
 
     @Override public void onCreate(Bundle bundle) {
@@ -58,7 +66,10 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        night = getPreferences(MODE_PRIVATE).getBoolean("night", false);
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        nightMode = new NightMode(prefs.getBoolean("night_schedule", false),
+            prefs.getInt("night_dim_minute", 19 * 60), prefs.getInt("night_brighten_minute", 8 * 60 + 30),
+            prefs.getBoolean("night_black_screen", true), prefs.getBoolean("night", false));
         buildUi(); applyBrightness();
         Intent service = new Intent(this, CompanionService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
@@ -86,14 +97,21 @@ public final class MainActivity extends Activity {
     }
 
     private void buildUi() {
+        FrameLayout screen = new FrameLayout(this); setContentView(screen);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG); root.setPadding(dp(20), dp(10), dp(20), dp(12)); setContentView(root);
+        root.setBackgroundColor(BG); root.setPadding(dp(20), dp(10), dp(20), dp(12));
+        screen.addView(root, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand = text("DESK BUDDIES", 13, MUTED); if (Build.VERSION.SDK_INT >= 21) brand.setLetterSpacing(.10f);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         clock = text("", 21, FG); header.addView(clock);
         addAction(header, button("通知", v -> showNotificationSettings()));
-        nightButton = button("调暗", v -> { night = !night; applyBrightness(); }); addAction(header, nightButton);
+        nightButton = button("调暗", v -> {
+            nightMode.toggle(minuteOfDay(), SystemClock.elapsedRealtime());
+            getPreferences(MODE_PRIVATE).edit().putBoolean("night", nightMode.manualNight()).apply();
+            applyBrightness();
+        });
+        nightButton.setOnLongClickListener(v -> { showNightSettings(); return true; }); addAction(header, nightButton);
         addAction(header, button("连接与管理", v -> showManagement()));
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(44)));
 
@@ -127,12 +145,82 @@ public final class MainActivity extends Activity {
         focusLabel = text("", 11, MUTED); footer.addView(focusLabel);
         auto = button("自动聚焦", v -> { pinned = null; render(); }); addAction(footer, auto);
         root.addView(footer, new LinearLayout.LayoutParams(-1, dp(44)));
+        nightCover = new View(this); nightCover.setBackgroundColor(Color.BLACK);
+        nightCover.setContentDescription("夜间黑屏，点击临时唤亮 30 秒");
+        nightCover.setOnClickListener(v -> {
+            nightMode.preview(SystemClock.elapsedRealtime()); applyBrightness();
+            Toast.makeText(this, "临时唤亮 30 秒；长按调暗按钮可设置时间", Toast.LENGTH_SHORT).show();
+        });
+        nightCover.setVisibility(View.GONE); screen.addView(nightCover, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private int minuteOfDay() {
+        Calendar now = Calendar.getInstance();
+        return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
     }
 
     private void applyBrightness() {
-        WindowManager.LayoutParams p = getWindow().getAttributes(); p.screenBrightness = night ? .07f : -1f;
-        getWindow().setAttributes(p); nightButton.setText(night ? "恢复亮度" : "调暗");
-        getPreferences(MODE_PRIVATE).edit().putBoolean("night", night).apply();
+        boolean night = nightMode.isNight(minuteOfDay(), SystemClock.elapsedRealtime()) && !nightSettingsOpen;
+        boolean black = night && nightMode.enabled && nightMode.blackScreen;
+        if (appliedNight != null && appliedNight == night && appliedBlack == black) return;
+        appliedNight = night; appliedBlack = black;
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.screenBrightness = night ? (black ? 0f : .07f) : -1f;
+        p.buttonBrightness = night ? 0f : -1f;
+        getWindow().setAttributes(p);
+        if (black) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        nightCover.setVisibility(black ? View.VISIBLE : View.GONE);
+        nightButton.setText(night ? "恢复亮度" : "调暗");
+    }
+
+    private String timeLabel(int minute) {
+        return String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60);
+    }
+
+    private void showNightSettings() {
+        nightSettingsOpen = true; applyBrightness();
+        final int[] times = {nightMode.dimMinute, nightMode.brightenMinute};
+        LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(20), dp(8), dp(20), dp(8));
+        CheckBox enabled = new CheckBox(this); enabled.setText("启用每日定时调暗"); enabled.setChecked(nightMode.enabled);
+        layout.addView(enabled);
+        Button dim = button("调暗时间：" + timeLabel(times[0]), v -> { });
+        Button brighten = button("恢复时间：" + timeLabel(times[1]), v -> { });
+        dim.setOnClickListener(v -> {
+            TimePickerDialog picker = new TimePickerDialog(this, (view, hour, minute) -> {
+                times[0] = hour * 60 + minute; dim.setText("调暗时间：" + timeLabel(times[0]));
+            }, times[0] / 60, times[0] % 60, true);
+            picker.setTitle("调暗时间"); picker.show();
+        });
+        brighten.setOnClickListener(v -> {
+            TimePickerDialog picker = new TimePickerDialog(this, (view, hour, minute) -> {
+                times[1] = hour * 60 + minute; brighten.setText("恢复时间：" + timeLabel(times[1]));
+            }, times[1] / 60, times[1] % 60, true);
+            picker.setTitle("恢复时间"); picker.show();
+        });
+        layout.addView(dim, new LinearLayout.LayoutParams(-1, dp(48)));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(48)); gap.topMargin = dp(8);
+        layout.addView(brighten, gap);
+        CheckBox black = new CheckBox(this); black.setText("夜间全黑显示（最低亮度）"); black.setChecked(nightMode.blackScreen);
+        layout.addView(black);
+        layout.addView(text("按手机本地时间每天重复，可跨午夜。仅在本应用前台运行时生效。\n黑屏时点击可唤亮 30 秒；不会锁屏，也不会因 AI 消息自动亮屏。\n关闭全黑显示后保留低亮度界面。普通应用不能保证完全关闭 LCD 背光。\n手动调暗或恢复持续到下次定时切换，日间恢复系统亮度。", 13, MUTED));
+        ScrollView scroll = new ScrollView(this); scroll.addView(layout);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("定时夜间模式").setView(scroll)
+            .setPositiveButton("保存", null).setNegativeButton("取消", null).create();
+        dialog.setOnDismissListener(d -> { nightSettingsOpen = false; applyBrightness(); });
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (times[0] == times[1]) {
+                Toast.makeText(this, "调暗时间和恢复时间不能相同", Toast.LENGTH_SHORT).show(); return;
+            }
+            boolean saved = getPreferences(MODE_PRIVATE).edit().putBoolean("night_schedule", enabled.isChecked())
+                .putInt("night_dim_minute", times[0]).putInt("night_brighten_minute", times[1])
+                .putBoolean("night_black_screen", black.isChecked()).commit();
+            if (!saved) { Toast.makeText(this, "无法保存，请重试", Toast.LENGTH_SHORT).show(); return; }
+            nightMode = new NightMode(enabled.isChecked(), times[0], times[1], black.isChecked(), nightMode.manualNight());
+            dialog.dismiss();
+        });
     }
     private int color(String id) { return ACCENTS[(id.hashCode() & 0x7fffffff) % ACCENTS.length]; }
     public static String stateLabel(String s) {
@@ -257,11 +345,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showManagement() {
-        final String[] options = {"接入 AI：地址与配对密钥", "管理伙伴与环境名称", "通知设置", "使用说明"};
+        final String[] options = {"接入 AI：地址与配对密钥", "管理伙伴与环境名称", "通知设置", "定时夜间模式", "使用说明"};
         new AlertDialog.Builder(this).setTitle("连接与管理").setItems(options, (dialog, which) -> {
             if (which == 0) showConnection();
             else if (which == 1) showAgents();
             else if (which == 2) showNotificationSettings();
+            else if (which == 3) showNightSettings();
             else new AlertDialog.Builder(this).setTitle("使用说明")
                 .setMessage("1. 将手机和 AI 设备连接到同一可信局域网。\n2. 在接入页面复制地址和配对密钥，按接入包为 Codex、Claude Code 或 Hermes 配置钩子。\n3. 钩子上报工作、等待及结束等状态；MCP 是可选的主动控制方式。\n4. 主页横条按运行环境分组；点「活跃」查看并行聊天，长按环境条可改名。\n\n具体可用事件取决于客户端版本和配置。常亮仅在本应用可见时生效。")
                 .setPositiveButton("知道了", null).show();

@@ -38,7 +38,7 @@ unset DESK_RELEASE_STORE_PASSWORD DESK_RELEASE_KEY_PASSWORD
 
 ## 版本号
 
-更新 `app/build.gradle` 中的 `versionCode` 与 `versionName`；轻量构建脚本会从该文件读取这两个值。当前源码版本为 `0.2.1` / version code `3`。
+更新 `app/build.gradle` 中的 `versionCode` 与 `versionName`；轻量构建脚本会从该文件读取这两个值。当前源码版本为 `0.2.2` / version code `4`。
 
 ## 安装和更新
 
