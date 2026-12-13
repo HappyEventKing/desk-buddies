@@ -282,7 +282,7 @@ public final class MainActivity extends Activity {
         } else {
             String s = selected.effectiveState(now); int c = color(selected.id);
             name.setText(selected.name); status.setText(stateLabel(s)); status.setBackgroundDrawable(background(c, 0));
-            task.setText(selected.task.isEmpty() ? "随时准备开始" : selected.task);
+            task.setText(selected.task.isEmpty() ? "暂无任务描述" : selected.task);
             message.setText(s.equals("offline") ? "暂时没有收到新的状态，保留上次任务供你查看。" : selected.message.isEmpty() ? "我在这里。" : selected.message);
             emotion.setText(app.environmentName(selected) + "  ·  " + (s.equals("offline") ? "离线" : moodLabel(selected.emotion)));
             face.show(s.equals("offline") ? "sleepy" : selected.emotion, c);

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Map Codex, Claude Code or Hermes shell hooks to Desk Buddies HTTP events.
 
-Only event metadata and fixed text are sent. Fail open: never block the agent.
+Send short, filtered task and activity labels. Never send full prompts, commands,
+tool results, or conversation history. Fail open: never block the agent.
 """
 import argparse
 import hashlib
@@ -15,6 +16,53 @@ import socket
 import sqlite3
 import sys
 import urllib.request
+
+
+def _clean_text(value, limit=96):
+    """Return a compact display label without paths, newlines, or credentials."""
+    if not isinstance(value, str):
+        return ''
+    value = re.sub(r'\s+', ' ', value).strip()
+    value = re.sub(r'(?i)\bsecret\b', '[已隐藏]', value)
+    def hide_secret(match):
+        label = match.group(1).strip()
+        separator = match.group(2) or ''
+        if label.lower().strip() == 'bearer':
+            return '[已隐藏]'
+        return label + separator + '[已隐藏]'
+    value = re.sub(r'(?i)\b(bearer|token|password|passwd|secret|api[_ -]?key)\b'
+                   r'(\s*[:=]\s*|\s+[^\s,;]*)?[^\s,;]*', hide_secret, value)
+    value = re.sub(r'(?<!\w)(?:[A-Za-z]:)?[/\\](?:[^\s"\']+)', '[路径]', value)
+    return value[:limit].rstrip()
+
+
+def _prompt_text(data, extra):
+    value = data.get('prompt')
+    if value is None:
+        value = extra.get('user_message')
+    if isinstance(value, list):
+        value = ' '.join(part.get('text', '') for part in value if isinstance(part, dict))
+    return _clean_text(value, 120)
+
+
+def _tool_label(data, extra):
+    tool = str(data.get('tool_name') or '').lower()
+    raw = data.get('tool_input')
+    if not isinstance(raw, dict):
+        raw = {}
+    command = _clean_text(raw.get('command') or raw.get('query') or raw.get('pattern') or '', 64)
+    search_command = re.sub(r'^(?:rg|grep|find|ripgrep)\s+(?:-[A-Za-z]+\s+)*', '', command, flags=re.I)
+    if any(word in tool for word in ('search', 'grep', 'find', 'rg')) or any(word in command.lower() for word in ('grep ', 'rg ', 'find ', 'ripgrep')):
+        return '正在搜索' + ((' ' + search_command) if search_command else '')
+    if any(word in tool for word in ('read', 'cat', 'open', 'list')):
+        return '正在读取文件'
+    if any(word in tool for word in ('patch', 'edit', 'write', 'create', 'delete')):
+        return '正在修改文件'
+    if tool == 'terminal' or 'command' in raw:
+        return '正在执行命令'
+    if tool:
+        return '正在使用 ' + _clean_text(str(data.get('tool_name')), 36)
+    return '正在处理任务'
 
 
 def transition(agent, data):
@@ -71,12 +119,31 @@ def transition(agent, data):
     return None
 
 
+def _activity_message(agent, data, extra):
+    event = data.get('hook_event_name', '')
+    if event in ('PreToolUse', 'pre_tool_call'):
+        return _tool_label(data, extra)
+    if event in ('PostToolUseFailure',):
+        return '工具遇到问题，正在处理'
+    if event in ('PreCompact',):
+        return '正在整理上下文'
+    if event in ('PostCompact', 'post_compaction'):
+        return '上下文已整理'
+    return None
+
+
 def payload(agent, data, environ):
     action = transition(agent, data)
     session = data.get('session_id')
     if not action or not isinstance(session, str) or not session:
         return None
     state, message, kind = action
+    extra = data.get('extra') if isinstance(data.get('extra'), dict) else {}
+    prompt = _prompt_text(data, extra)
+    if kind == 'activity':
+        message = _activity_message(agent, data, extra) or message
+    elif prompt and state in ('working', 'waiting'):
+        message = message
     identity = hashlib.sha256(session.encode()).hexdigest()[:24]
     host = socket.gethostname() or platform.node() or 'computer'
     runtime = platform.system().lower() or 'unknown'
@@ -100,10 +167,13 @@ def payload(agent, data, environ):
         except (OSError, sqlite3.Error, ValueError):
             name = 'Codex 聊天'
     turn = data.get('turn_id', '')
-    return {'agent_id': agent + '.' + identity, 'environment_id': env_id,
+    result = {'agent_id': agent + '.' + identity, 'environment_id': env_id,
             'environment_name': env_name, 'name': name, 'state': state,
             'message': message, 'event_kind': kind,
             'task_id': str(turn)[:100] if turn is not None else '', 'lease_seconds': 3600}
+    if prompt and state in ('working', 'waiting') and kind == 'state':
+        result['task'] = prompt
+    return result
 
 
 def main():

@@ -40,7 +40,7 @@ adb shell am start -n local.deskbuddies/.MainActivity
 
 ## 发送状态
 
-状态包括 `idle`（待机）、`working`（工作中）、`waiting`（等你回应）、`done`（本轮结束）、`error`（遇到问题）、`interrupted`（已中断）、`ended`（会话已结束）和 `offline`（暂无更新）。可以选择 `neutral`、`focused`、`curious`、`happy`、`confused` 或 `sleepy` 表情。
+状态包括 `idle`（待机）、`working`（工作中）、`waiting`（等你回应）、`done`（本轮结束）、`error`（遇到问题）、`interrupted`（已中断）、`ended`（会话已结束）和 `offline`（暂无更新）。任务描述和当前动作由钩子分别填充；例如任务显示“查找 motion_control_launcher”，动作显示“正在搜索 motion_control_launcher”。没有任务描述时显示“暂无任务描述”。可以选择 `neutral`、`focused`、`curious`、`happy`、`confused` 或 `sleepy` 表情。
 
 也可通过附带脚本发送单个 HTTP 事件：
 

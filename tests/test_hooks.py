@@ -53,6 +53,27 @@ class HookTest(unittest.TestCase):
         self.assertEqual(a['agent_id'], 'codex.' + hashlib.sha256(b'session-one').hexdigest()[:24])
         self.assertIsNone(hook.payload('hermes', {'hook_event_name': 'on_human_input_request'}, env))
 
+    def test_task_and_safe_activity_labels(self):
+        event = {
+            'session_id': 'search-session', 'hook_event_name': 'UserPromptSubmit',
+            'prompt': '查找 /home/user/project/motion_control_launcher 并修复 token=private-value',
+        }
+        start = hook.payload('codex', event, {})
+        self.assertEqual(start['task'], '查找 [路径] 并修复 token=[已隐藏]')
+        self.assertNotIn('/home/', json.dumps(start))
+        activity = hook.payload('codex', {
+            'session_id': 'search-session', 'hook_event_name': 'PreToolUse',
+            'tool_name': 'terminal',
+            'tool_input': {'command': 'rg motion_control_launcher /home/user/project'},
+        }, {})
+        self.assertEqual(activity['message'], '正在搜索 motion_control_launcher [路径]')
+        self.assertNotIn('/home/', json.dumps(activity))
+        hermes = hook.payload('hermes', {
+            'session_id': 'hermes-session', 'hook_event_name': 'pre_llm_call',
+            'extra': {'user_message': '整理测试报告'},
+        }, {})
+        self.assertEqual(hermes['task'], '整理测试报告')
+
     def test_subprocess_http(self):
         received = []
         class Handler(BaseHTTPRequestHandler):
